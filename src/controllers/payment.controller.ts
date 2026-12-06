@@ -5,8 +5,8 @@ import {
   paymentWebhookService,
 } from "../services/payment.service";
 import {
-  MidtransCallbackRequestDTO,
-  OrderDetailBulkRequestDTO,
+  createPaymentSchema,
+  midtransCallbackSchema,
 } from "../validations/payment.schema";
 
 export const createPaymentController = async (
@@ -15,10 +15,8 @@ export const createPaymentController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await createPaymentService(
-      req.user!,
-      req.body as OrderDetailBulkRequestDTO,
-    );
+    const payload = createPaymentSchema.parse(req.body);
+    const response = await createPaymentService(req.user!, payload);
     res.status(201).json(response);
   } catch (error) {
     next(error);
@@ -31,10 +29,8 @@ export const createWave1PaymentController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await createWave1PaymentService(
-      req.user!,
-      req.body as OrderDetailBulkRequestDTO,
-    );
+    const payload = createPaymentSchema.parse(req.body);
+    const response = await createWave1PaymentService(req.user!, payload);
     res.status(201).json(response);
   } catch (error) {
     next(error);
@@ -47,9 +43,8 @@ export const paymentWebhookController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await paymentWebhookService(
-      req.body as MidtransCallbackRequestDTO,
-    );
+    const payload = midtransCallbackSchema.parse(req.body);
+    const response = await paymentWebhookService(payload);
     res.status(200).json(response);
   } catch (error) {
     next(error);

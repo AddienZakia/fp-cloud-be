@@ -1,17 +1,49 @@
-import { ParticipantCounterCode } from "@prisma/client";
+import { ParticipantCounterCode, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma";
 
 export const ParticipantCounterRepo = {
   async findByRegionAndCompetition(
-    _regionCode: string,
-    _competitionCode: string,
+    regionCode: string,
+    competitionCode: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<ParticipantCounterCode | null> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return client.participantCounterCode.findUnique({
+      where: {
+        regionCode_competitionCode: {
+          regionCode,
+          competitionCode,
+        },
+      },
+    });
   },
 
   async incrementLastNumber(
-    _regionCode: string,
-    _competitionCode: string,
+    regionCode: string,
+    competitionCode: string,
+    tx?: Prisma.TransactionClient,
+    defaults?: { region: string; competitionName: string },
   ): Promise<ParticipantCounterCode> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return client.participantCounterCode.upsert({
+      where: {
+        regionCode_competitionCode: {
+          regionCode,
+          competitionCode,
+        },
+      },
+      update: {
+        lastNumber: {
+          increment: 1,
+        },
+      },
+      create: {
+        regionCode,
+        competitionCode,
+        region: defaults?.region ?? regionCode,
+        competitionName: defaults?.competitionName ?? competitionCode,
+        lastNumber: 1,
+      },
+    });
   },
 };

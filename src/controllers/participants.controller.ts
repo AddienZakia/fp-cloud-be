@@ -9,11 +9,11 @@ import {
 } from "../services/participants.service";
 import { idParamSchema } from "../validations/common.schema";
 import {
-  AnnouncementQueryDTO,
-  ParticipantBulkCreateRequestDTO,
-  ParticipantCreateRequestDTO,
+  announcementQuerySchema,
   ParticipantQueryDTO,
   ParticipantUpdateRequestDTO,
+  participantBulkCreateSchema,
+  participantCreateSchema,
 } from "../validations/participants.schema";
 
 export const getMyParticipantsController = async (
@@ -67,9 +67,8 @@ export const getAnnouncementController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await getAnnouncementService(
-      req.query as unknown as AnnouncementQueryDTO,
-    );
+    const query = announcementQuerySchema.parse(req.query);
+    const response = await getAnnouncementService(query);
     res.status(200).json(response);
   } catch (error) {
     next(error);
@@ -82,10 +81,8 @@ export const createParticipantController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await createParticipantService(
-      req.user!,
-      req.body as ParticipantCreateRequestDTO,
-    );
+    const payload = participantCreateSchema.parse(req.body);
+    const response = await createParticipantService(req.user!, payload);
     res.status(201).json(response);
   } catch (error) {
     next(error);
@@ -98,10 +95,8 @@ export const bulkCreateParticipantsController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await bulkCreateParticipantsService(
-      req.user!,
-      req.body as ParticipantBulkCreateRequestDTO,
-    );
+    const payload = participantBulkCreateSchema.parse(req.body);
+    const response = await bulkCreateParticipantsService(req.user!, payload);
     res.status(201).json(response);
   } catch (error) {
     next(error);

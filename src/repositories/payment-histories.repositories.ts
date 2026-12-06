@@ -1,19 +1,31 @@
 import { PaymentHistory, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma";
 
 export const PaymentHistoriesRepo = {
-  async findByOrderId(_orderId: string): Promise<PaymentHistory | null> {
-    throw new Error("Not implemented");
+  async findByOrderId(orderId: string): Promise<PaymentHistory | null> {
+    return prisma.paymentHistory.findFirst({
+      where: { orderId, deletedAt: null },
+      orderBy: { id: "desc" },
+    });
   },
 
   async create<T extends Prisma.PaymentHistoryCreateArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.PaymentHistoryGetPayload<T>> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return (await client.paymentHistory.create(
+      args,
+    )) as unknown as Prisma.PaymentHistoryGetPayload<T>;
   },
 
   async update<T extends Prisma.PaymentHistoryUpdateArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.PaymentHistoryGetPayload<T>> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return (await client.paymentHistory.update(
+      args,
+    )) as unknown as Prisma.PaymentHistoryGetPayload<T>;
   },
 };

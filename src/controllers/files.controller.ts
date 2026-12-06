@@ -3,7 +3,7 @@ import {
   downloadFileService,
   uploadFileService,
 } from "../services/files.service";
-import { FileDownloadRequestDTO } from "../validations/files.schema";
+import { fileDownloadSchema } from "../validations/files.schema";
 
 export const uploadFileController = async (
   req: Request,
@@ -24,9 +24,8 @@ export const downloadFileController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await downloadFileService(
-      req.body as FileDownloadRequestDTO,
-    );
+    const payload = fileDownloadSchema.parse(req.body);
+    const response = await downloadFileService(payload);
     res.status(200).json(response);
   } catch (error) {
     next(error);

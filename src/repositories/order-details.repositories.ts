@@ -1,13 +1,22 @@
 import { OrderDetail, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma";
 
 export const OrderDetailsRepo = {
-  async findByOrderId(_orderId: string): Promise<OrderDetail[]> {
-    throw new Error("Not implemented");
+  async findByOrderId(
+    orderId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<OrderDetail[]> {
+    const client = tx ?? prisma;
+    return client.orderDetail.findMany({
+      where: { orderId, deletedAt: null },
+    });
   },
 
   async createMany<T extends Prisma.OrderDetailCreateManyArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.BatchPayload> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return client.orderDetail.createMany(args);
   },
 };

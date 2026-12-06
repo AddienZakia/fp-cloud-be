@@ -1,52 +1,92 @@
 import { Participant, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma";
+
+export type ParticipantWithDetails = Prisma.ParticipantGetPayload<{
+  include: { detail: true; postalDetail: true };
+}>;
 
 export const ParticipantsRepo = {
-  async findById(_id: number): Promise<Participant | null> {
-    throw new Error("Not implemented");
+  async findById(id: number): Promise<Participant | null> {
+    return prisma.participant.findFirst({
+      where: { id, deletedAt: null },
+    });
   },
 
-  async findByCreatorId(_creatorId: number): Promise<Participant[]> {
-    throw new Error("Not implemented");
+  async findByCreatorId(creatorId: number): Promise<Participant[]> {
+    return prisma.participant.findMany({
+      where: { creatorId, deletedAt: null },
+    });
   },
 
   async findByParticipantNumberAndPostal(
-    _participantNumber: string,
-    _postal: number,
-  ): Promise<Participant | null> {
-    throw new Error("Not implemented");
+    participantNumber: string,
+    postal: number,
+  ): Promise<ParticipantWithDetails | null> {
+    return prisma.participant.findFirst({
+      where: {
+        participantNumber,
+        postal,
+        deletedAt: null,
+      },
+      include: {
+        detail: true,
+        postalDetail: true,
+      },
+    });
   },
 
   async findOne<T extends Prisma.ParticipantFindFirstArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.ParticipantGetPayload<T> | null> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return (await client.participant.findFirst(
+      args,
+    )) as unknown as Prisma.ParticipantGetPayload<T> | null;
   },
 
   async paginate<
     T extends Prisma.ParticipantFindManyArgs,
     C extends Prisma.ParticipantCountArgs,
   >(
-    _findArgs: Prisma.SelectSubset<T, Prisma.ParticipantFindManyArgs>,
-    _countArgs: Prisma.SelectSubset<C, Prisma.ParticipantCountArgs>,
+    findArgs: Prisma.SelectSubset<T, Prisma.ParticipantFindManyArgs>,
+    countArgs: Prisma.SelectSubset<C, Prisma.ParticipantCountArgs>,
   ): Promise<{ items: Prisma.ParticipantGetPayload<T>[]; total_data: number }> {
-    throw new Error("Not implemented");
+    const [items, total_data] = await Promise.all([
+      prisma.participant.findMany(findArgs),
+      prisma.participant.count(countArgs as Prisma.ParticipantCountArgs),
+    ]);
+    return {
+      items: items as unknown as Prisma.ParticipantGetPayload<T>[],
+      total_data: Number(total_data),
+    };
   },
 
   async create<T extends Prisma.ParticipantCreateArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.ParticipantGetPayload<T>> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return (await client.participant.create(
+      args,
+    )) as unknown as Prisma.ParticipantGetPayload<T>;
   },
 
   async createMany<T extends Prisma.ParticipantCreateManyArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.BatchPayload> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return client.participant.createMany(args);
   },
 
   async update<T extends Prisma.ParticipantUpdateArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.ParticipantGetPayload<T>> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return (await client.participant.update(
+      args,
+    )) as unknown as Prisma.ParticipantGetPayload<T>;
   },
 };

@@ -1,13 +1,20 @@
 import { Order, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma";
 
 export const OrdersRepo = {
-  async findByInvoiceNumber(_invoiceNumber: string): Promise<Order | null> {
-    throw new Error("Not implemented");
+  async findByInvoiceNumber(invoiceNumber: string): Promise<Order | null> {
+    return prisma.order.findFirst({
+      where: { invoiceNumber, deletedAt: null },
+    });
   },
 
   async create<T extends Prisma.OrderCreateArgs>(
-    _args: T,
+    args: T,
+    tx?: Prisma.TransactionClient,
   ): Promise<Prisma.OrderGetPayload<T>> {
-    throw new Error("Not implemented");
+    const client = tx ?? prisma;
+    return (await client.order.create(
+      args,
+    )) as unknown as Prisma.OrderGetPayload<T>;
   },
 };
