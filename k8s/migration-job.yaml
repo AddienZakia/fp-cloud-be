@@ -1,0 +1,41 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: omits-be-db-push
+  namespace: cloud-app
+  labels:
+    app: omits-be
+    component: db-migration
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: omits-be
+        component: db-migration
+    spec:
+      restartPolicy: OnFailure
+      # Aktifkan jika GHCR package bersifat private:
+      # imagePullSecrets:
+      #   - name: ghcr-secret
+      containers:
+        - name: prisma-migrate
+          # Ganti <COMMIT_SHA> dengan SHA image yang telah di-push ke GHCR
+          image: ghcr.io/addienzakia/fp-cloud-be:<COMMIT_SHA>
+          imagePullPolicy: IfNotPresent
+          # Catatan: prisma/migrations masih kosong sehingga memakai `prisma db push`.
+          # Jika sudah memiliki file migrasi SQL, ganti menjadi: ["pnpm", "exec", "prisma", "migrate", "deploy"]
+          command: ["pnpm", "exec", "prisma", "db", "push"]
+          envFrom:
+            - configMapRef:
+                name: omits-be-config
+            - secretRef:
+                name: omits-be-secret
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"

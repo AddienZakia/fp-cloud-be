@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { healthController } from "../controllers/health.controller";
 import { authenticate } from "../middlewares/authenticate.middleware";
+import authRouter from "./auth.route";
 import filesRouter from "./files.route";
 import linksRouter from "./links.route";
 import participantsRouter from "./participants.route";
@@ -13,6 +14,9 @@ const router = Router();
 // Health check endpoint
 router.get("/health", healthController);
 
+// Auth routes (public)
+router.use("/auth", authRouter);
+
 // User routes
 router.use("/users", authenticate, usersRouter);
 
@@ -22,7 +26,7 @@ router.use("/participants", participantsRouter);
 // Region routes
 router.use("/regions", authenticate, regionsRouter);
 
-// File upload & presigned download routes
+// File upload & download routes
 router.use("/files", authenticate, filesRouter);
 
 // Payment routes (mixed protected & public webhook)

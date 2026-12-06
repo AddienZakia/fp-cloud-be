@@ -206,23 +206,300 @@ const createParticipantRecord = async (
   return { participant, detail };
 };
 
+const ALLOWED_ORDER_FIELDS: Record<
+  string,
+  keyof Prisma.ParticipantOrderByWithRelationInput
+> = {
+  id: "id",
+  name: "name",
+  email: "email",
+  participant_number: "participantNumber",
+  participantNumber: "participantNumber",
+  created_at: "createdAt",
+  createdAt: "createdAt",
+  updated_at: "updatedAt",
+  updatedAt: "updatedAt",
+};
+
+type ParticipantWithRelations = Prisma.ParticipantGetPayload<{
+  include: {
+    detail: true;
+    postalDetail: true;
+    orderDetails: {
+      include: {
+        order: {
+          include: {
+            paymentHistories: true;
+          };
+        };
+      };
+    };
+  };
+}>;
+
+const mapParticipantWithPayment = (
+  record: ParticipantWithRelations,
+): ParticipantResponseType | null => {
+  if (!record.detail) {
+    return null;
+  }
+
+  const latestOrderDetail = record.orderDetails[0];
+  const latestOrder = latestOrderDetail?.order;
+  const latestPayment = latestOrder?.paymentHistories[0];
+  const isSemiFinal = record.detail.status === "SEMI_FINAL";
+
+  return {
+    ...mapParticipantResponse(record, record.detail, record.postalDetail),
+    payment_url:
+      latestPayment?.status === "PENDING"
+        ? (latestOrder?.redirectUrl ?? "")
+        : "",
+    payment_date: latestPayment?.payedAt ?? null,
+    whatsapp_group_link: isSemiFinal
+      ? config.ANNOUNCEMENT.GROUP_SEMI_FINAL
+      : "",
+  };
+};
+
 export const getMyParticipantsService = async (
-  _user: JWTPayload,
+  user: JWTPayload,
 ): Promise<GetMyParticipantsResponseDTO> => {
-  throw new ApiError(501, "Not implemented");
+  const userId = Number(user.user_id);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    throw new ApiError(401, "Invalid user token");
+  }
+
+  const records = await prisma.participant.findMany({
+    where: {
+      deletedAt: null,
+      OR: [{ creatorId: userId }, { userId }],
+    },
+    include: {
+      detail: true,
+      postalDetail: true,
+      orderDetails: {
+        where: { deletedAt: null },
+        orderBy: { id: "desc" },
+        take: 1,
+        include: {
+          order: {
+            include: {
+              paymentHistories: {
+                where: { deletedAt: null },
+                orderBy: { id: "desc" },
+                take: 1,
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { id: "desc" },
+  });
+
+  const participants = records
+    .map(mapParticipantWithPayment)
+    .filter((item): item is ParticipantResponseType => item !== null);
+
+  return successResponse(
+    200,
+    "Participants fetched successfully",
+    participants,
+  );
 };
 
 export const getAllParticipantsService = async (
-  _query: ParticipantQueryDTO,
+  query: ParticipantQueryDTO,
 ): Promise<GetAllParticipantsResponseDTO> => {
-  throw new ApiError(501, "Not implemented");
+  const page = query.page ?? 1;
+  const limit = query.limit ?? 10;
+  const sortBy = query.sort_by ?? "desc";
+  const orderField = ALLOWED_ORDER_FIELDS[query.order_by ?? "createdAt"];
+  if (!orderField) {
+    throw new ApiError(400, `Unsupported order_by field: ${query.order_by}`);
+  }
+
+  const detailFilter: Prisma.DetailWhereInput = {
+    deletedAt: null,
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.type ? { type: query.type } : {}),
+    ...(query.sub_type ? { subType: query.sub_type } : {}),
+  };
+
+  const createdAtFilter: Prisma.DateTimeFilter = {};
+  if (query.start_date) {
+    const start = new Date(query.start_date);
+    if (Number.isNaN(start.getTime())) {
+      throw new ApiError(400, "Invalid start_date");
+    }
+    createdAtFilter.gte = start;
+  }
+  if (query.end_date) {
+    const end = new Date(query.end_date);
+    if (Number.isNaN(end.getTime())) {
+      throw new ApiError(400, "Invalid end_date");
+    }
+    createdAtFilter.lte = end;
+  }
+
+  const where: Prisma.ParticipantWhereInput = {
+    deletedAt: null,
+    detail: { is: detailFilter },
+    ...(query.participant_number
+      ? { participantNumber: query.participant_number }
+      : {}),
+    ...(query.is_omits_class !== undefined
+      ? { isOmitsClass: query.is_omits_class }
+      : {}),
+    ...(Object.keys(createdAtFilter).length > 0
+      ? { createdAt: createdAtFilter }
+      : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { name: { contains: query.search, mode: "insensitive" } },
+            {
+              participantNumber: {
+                contains: query.search,
+                mode: "insensitive",
+              },
+            },
+            { email: { contains: query.search, mode: "insensitive" } },
+            { instanceName: { contains: query.search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const { items, total_data } = await ParticipantsRepo.paginate(
+    {
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { [orderField]: sortBy },
+      include: {
+        detail: true,
+        postalDetail: true,
+        orderDetails: {
+          where: { deletedAt: null },
+          orderBy: { id: "desc" },
+          take: 1,
+          include: {
+            order: {
+              include: {
+                paymentHistories: {
+                  where: { deletedAt: null },
+                  orderBy: { id: "desc" },
+                  take: 1,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    { where },
+  );
+
+  const participants = (items as unknown as ParticipantWithRelations[])
+    .map(mapParticipantWithPayment)
+    .filter((item): item is ParticipantResponseType => item !== null);
+
+  const totalPages = Math.max(1, Math.ceil(total_data / limit));
+
+  return successResponse(200, "Participants fetched successfully", {
+    items: { participants },
+    pagination: {
+      current_page: page,
+      per_page: limit,
+      total_pages: totalPages,
+      total_items: total_data,
+      next_page: page < totalPages ? page + 1 : 0,
+      prev_page: page > 1 ? page - 1 : 0,
+    },
+  });
 };
 
 export const updateParticipantService = async (
-  _id: number,
-  _payload: ParticipantUpdateRequestDTO,
+  id: number,
+  payload: ParticipantUpdateRequestDTO,
 ): Promise<ParticipantSingleResponseDTO> => {
-  throw new ApiError(501, "Not implemented");
+  const existing = await ParticipantsRepo.findOne({
+    where: { id, deletedAt: null },
+    include: { detail: true, postalDetail: true },
+  });
+
+  if (!existing || !existing.detail) {
+    throw new ApiError(404, "Participant not found");
+  }
+
+  const { type, sub_type: subType } = payload.participant_detail;
+  validateCompetitionPair(type, subType);
+
+  const postal = await PostalsRepo.findByCode(payload.postal);
+  if (!postal) {
+    throw new ApiError(404, "Postal code not found");
+  }
+
+  const emailOwner = await ParticipantsRepo.findOne({
+    where: { email: payload.email, id: { not: id }, deletedAt: null },
+  });
+  if (emailOwner) {
+    throw new ApiError(409, "Participant email already registered");
+  }
+
+  const resolvedUserId =
+    payload.user_id !== undefined
+      ? await resolveOptionalUserId(payload.user_id)
+      : existing.userId;
+
+  const { participant, detail } = await prisma.$transaction(async (tx) => {
+    const updatedParticipant = await ParticipantsRepo.update(
+      {
+        where: { id },
+        data: {
+          name: payload.name,
+          userId: resolvedUserId,
+          email: payload.email,
+          postal: payload.postal,
+          ...(payload.is_omits_class !== undefined
+            ? { isOmitsClass: payload.is_omits_class }
+            : {}),
+          ...(payload.my_its_pass !== undefined
+            ? { myItsPass: payload.my_its_pass || null }
+            : {}),
+          phone: payload.phone,
+          instanceName: payload.instance_name,
+          instanceAddress: payload.instance_address,
+        },
+      },
+      tx,
+    );
+
+    const updatedDetail = await DetailsRepo.update(
+      {
+        where: { participantId: id },
+        data: {
+          guardianPhone: payload.participant_detail.guardian_phone || null,
+          studentId: payload.participant_detail.student_id,
+          studentIdUrl: payload.participant_detail.student_id_url,
+          status: payload.participant_detail.status,
+          type,
+          subType,
+        },
+      },
+      tx,
+    );
+
+    return { participant: updatedParticipant, detail: updatedDetail };
+  });
+
+  return successResponse(
+    200,
+    "Participant updated successfully",
+    mapParticipantResponse(participant, detail, postal),
+  );
 };
 
 export const getAnnouncementService = async (
@@ -243,7 +520,10 @@ export const getAnnouncementService = async (
   return successResponse(200, "Announcement fetched successfully", {
     participant_number: participant.participantNumber,
     name: participant.name,
+    instance_name: participant.instanceName,
     region: participant.postalDetail.region,
+    type: participant.detail.type,
+    sub_type: subType,
     status: participant.detail.status,
     result: isSemiFinal ? "Lolos" : "Tidak Lolos",
     group_semi_final: isSemiFinal ? config.ANNOUNCEMENT.GROUP_SEMI_FINAL : "",

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: omits-be-config
+  namespace: cloud-app
+  labels:
+    app: omits-be
+data:
+  PORT: "3000"
+  NODE_ENV: "production"
+  BASE_URL: "http://omits-be-service.cloud-app.svc.cluster.local"
+  ANNOUNCEMENT_GROUP_SEMI_FINAL: "https://chat.whatsapp.com/dummy-semi-final-group"
+  ANNOUNCEMENT_SK_SD: "https://drive.google.com/dummy-sk-sd"
+  ANNOUNCEMENT_SK_SMP: "https://drive.google.com/dummy-sk-smp"
+  ANNOUNCEMENT_SK_SMA: "https://drive.google.com/dummy-sk-sma"
+  ANNOUNCEMENT_SK_MISSION: "https://drive.google.com/dummy-sk-mission"
+  ANNOUNCEMENT_SCORE_SD: "https://drive.google.com/dummy-score-sd"
+  ANNOUNCEMENT_SCORE_SMP: "https://drive.google.com/dummy-score-smp"
+  ANNOUNCEMENT_SCORE_SMA: "https://drive.google.com/dummy-score-sma"
+  ANNOUNCEMENT_SCORE_MISSION: "https://drive.google.com/dummy-score-mission"

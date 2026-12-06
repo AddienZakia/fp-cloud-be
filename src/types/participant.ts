@@ -52,7 +52,10 @@ export type BulkParticipantCreatedDataType = {
 export type AnnouncementDataType = {
   participant_number: string;
   name: string;
+  instance_name: string;
   region: string;
+  type: CompetitionType;
+  sub_type: SubCompetitionType;
   status: ParticipantStatusType | string;
   result: "Lolos" | "Tidak Lolos";
   group_semi_final: string;

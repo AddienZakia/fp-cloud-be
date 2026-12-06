@@ -14,11 +14,11 @@ const participantStatusEnum = z.enum([
 ]);
 
 export const participantQuerySchema = z.object({
-  order_by: z.string().min(2).max(20),
-  sort_by: z.enum(["asc", "desc"]),
-  page: z.coerce.number().int().min(1),
-  limit: z.coerce.number().int().min(1).max(1000),
-  search: z.string().min(2).optional(),
+  order_by: z.string().min(2).max(20).optional().default("createdAt"),
+  sort_by: z.enum(["asc", "desc"]).optional().default("desc"),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(1000).optional().default(10),
+  search: z.string().min(1).optional(),
   participant_number: z.string().optional(),
   status: participantStatusEnum.optional(),
   type: competitionEnum.optional(),
@@ -51,7 +51,7 @@ export const participantCreateSchema = z.object({
   participant_detail: z.object({
     guardian_phone: z.string().max(20).optional().default(""),
     student_id: z.string().min(1).max(50),
-    student_id_url: z.string().min(1),
+    student_id_url: z.string().optional().default(""),
     status: participantStatusEnum,
     type: competitionEnum,
     sub_type: subCompetitionEnum,
@@ -76,7 +76,7 @@ export const participantBulkCreateSchema = z.object({
         my_its_pass: z.string().max(255).optional().default(""),
         participant_detail: z.object({
           student_id: z.string().min(1).max(50),
-          student_id_url: z.string().min(1),
+          student_id_url: z.string().optional().default(""),
           guardian_phone: z.string().max(20).optional().default(""),
         }),
       }),
@@ -85,7 +85,7 @@ export const participantBulkCreateSchema = z.object({
 });
 
 export const participantUpdateSchema = z.object({
-  id: z.number().int().positive(),
+  id: z.number().int().positive().optional(),
   name: z.string().min(1).max(100),
   user_id: z.number().int().nullable().optional(),
   email: z.string().email().max(100),
@@ -96,11 +96,11 @@ export const participantUpdateSchema = z.object({
   instance_name: z.string().min(1).max(100),
   instance_address: z.string().min(1).max(1024),
   participant_detail: z.object({
-    id: z.number().int().positive(),
-    participant_id: z.number().int().positive(),
+    id: z.number().int().positive().optional(),
+    participant_id: z.number().int().positive().optional(),
     guardian_phone: z.string().max(20).optional().default(""),
     student_id: z.string().min(1).max(50),
-    student_id_url: z.string().min(3),
+    student_id_url: z.string().optional().default(""),
     status: participantStatusEnum,
     type: competitionEnum,
     sub_type: subCompetitionEnum,

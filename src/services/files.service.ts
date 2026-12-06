@@ -1,10 +1,3 @@
-import {
-  GetObjectCommand,
-  HeadObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -19,7 +12,6 @@ import { FileDownloadRequestDTO } from "../validations/files.schema";
 
 const CROCKFORD_BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const LOCAL_UPLOAD_DIR = path.join(process.cwd(), "public", "files");
-const PRESIGNED_EXPIRES_SECONDS = 30 * 60;
 
 const MIME_EXT_MAP: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -53,24 +45,6 @@ const generateUlid = (nowMs = Date.now()): string => {
   return timeChars.join("") + randChars.slice(0, 16);
 };
 
-const isS3Configured = (): boolean =>
-  Boolean(
-    config.S3.BUCKET_NAME &&
-      config.S3.ACCESS_KEY_ID &&
-      config.S3.SECRET_ACCESS_KEY,
-  );
-
-const createS3Client = (): S3Client =>
-  new S3Client({
-    region: config.S3.REGION,
-    ...(config.S3.ENDPOINT ? { endpoint: config.S3.ENDPOINT } : {}),
-    forcePathStyle: config.S3.FORCE_PATH_STYLE,
-    credentials: {
-      accessKeyId: config.S3.ACCESS_KEY_ID,
-      secretAccessKey: config.S3.SECRET_ACCESS_KEY,
-    },
-  });
-
 const resolveFileExtension = (file: Express.Multer.File): string => {
   const ext = path.extname(file.originalname).toLowerCase();
   if (ext && ext.length <= 10) {
@@ -79,30 +53,43 @@ const resolveFileExtension = (file: Express.Multer.File): string => {
   return MIME_EXT_MAP[file.mimetype] || "";
 };
 
+const extractStringFileKey = (body: unknown): string | null => {
+  if (typeof body === "string") {
+    const trimmed = body.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (!body || typeof body !== "object") {
+    return null;
+  }
+  const record = body as Record<string, unknown>;
+  for (const field of ["file", "key", "url", "image", "student_id_url"]) {
+    const value = record[field];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return null;
+};
+
 export const uploadFileService = async (
   file: Express.Multer.File | undefined,
+  body?: unknown,
 ): Promise<FileUploadResponseDTO> => {
   if (!file) {
+    const stringKey = extractStringFileKey(body);
+    if (stringKey) {
+      return successResponse(201, "File uploaded successfully", {
+        key: stringKey,
+      });
+    }
     throw new ApiError(400, "File is required");
   }
 
   const ext = resolveFileExtension(file);
   const key = `${generateUlid()}${ext}`;
 
-  if (isS3Configured()) {
-    const s3 = createS3Client();
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: config.S3.BUCKET_NAME,
-        Key: key,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-      }),
-    );
-  } else {
-    await fs.mkdir(LOCAL_UPLOAD_DIR, { recursive: true });
-    await fs.writeFile(path.join(LOCAL_UPLOAD_DIR, key), file.buffer);
-  }
+  await fs.mkdir(LOCAL_UPLOAD_DIR, { recursive: true });
+  await fs.writeFile(path.join(LOCAL_UPLOAD_DIR, key), file.buffer);
 
   return successResponse(201, "File uploaded successfully", { key });
 };
@@ -112,35 +99,14 @@ export const downloadFileService = async (
 ): Promise<FileDownloadResponseDTO> => {
   const { key } = payload;
 
-  if (key.includes("/") || key.includes("\\") || key.includes("..")) {
-    throw new ApiError(400, "Invalid file key");
+  if (/^https?:\/\//i.test(key)) {
+    return successResponse(200, "File download URL generated successfully", {
+      presigned_url: key,
+    });
   }
 
-  if (isS3Configured()) {
-    const s3 = createS3Client();
-    try {
-      await s3.send(
-        new HeadObjectCommand({
-          Bucket: config.S3.BUCKET_NAME,
-          Key: key,
-        }),
-      );
-    } catch {
-      throw new ApiError(404, "File not found");
-    }
-
-    const presignedUrl = await getSignedUrl(
-      s3,
-      new GetObjectCommand({
-        Bucket: config.S3.BUCKET_NAME,
-        Key: key,
-      }),
-      { expiresIn: PRESIGNED_EXPIRES_SECONDS },
-    );
-
-    return successResponse(200, "File download URL generated successfully", {
-      presigned_url: presignedUrl,
-    });
+  if (key.includes("/") || key.includes("\\") || key.includes("..")) {
+    throw new ApiError(400, "Invalid file key");
   }
 
   const localPath = path.join(LOCAL_UPLOAD_DIR, key);

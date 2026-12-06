@@ -11,7 +11,7 @@ export const uploadFileController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await uploadFileService(req.file);
+    const response = await uploadFileService(req.file, req.body);
     res.status(201).json(response);
   } catch (error) {
     next(error);

@@ -15,4 +15,12 @@ export const UsersRepo = {
       args,
     ) as Promise<Prisma.UserGetPayload<T> | null>;
   },
+
+  async create<T extends Prisma.UserCreateArgs>(
+    args: T,
+  ): Promise<Prisma.UserGetPayload<T>> {
+    return (await prisma.user.create(
+      args,
+    )) as unknown as Prisma.UserGetPayload<T>;
+  },
 };

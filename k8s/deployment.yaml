@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omits-be
+  namespace: cloud-app
+  labels:
+    app: omits-be
+spec:
+  # 1 replica disesuaikan dengan keterbatasan resource cluster (2 node VM kecil + monitoring stack)
+  # serta penggunaan PVC ReadWriteOnce (local-path) dan in-memory cache shortlink.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: omits-be
+  template:
+    metadata:
+      labels:
+        app: omits-be
+    spec:
+      # Aktifkan jika GHCR package bersifat private:
+      # imagePullSecrets:
+      #   - name: ghcr-secret
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: omits-be
+          # Akan di-update oleh CI/CD ke tag immutable commit SHA (ghcr.io/addienzakia/fp-cloud-be:<sha>)
+          image: ghcr.io/addienzakia/fp-cloud-be:PLACEHOLDER_COMMIT_SHA
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: omits-be-config
+            - secretRef:
+                name: omits-be-secret
+          volumeMounts:
+            - name: uploads-storage
+              mountPath: /app/public/files
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "192Mi"
+            limits:
+              cpu: "400m"
+              memory: "384Mi"
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: uploads-storage
+          persistentVolumeClaim:
+            claimName: omits-be-uploads-pvc
