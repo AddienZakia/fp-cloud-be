@@ -1,4 +1,4 @@
-// Prisma schema file for Backend Template / Boilerplate
+// Prisma schema file for OMITS Backend (subset per BACKEND.md)
 
 generator client {
   provider = "prisma-client-js"
@@ -8,27 +8,203 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Role {
-  ADMIN
-  USER
+enum Competition {
+  OMITS
+  MISSION
+
+  @@map("competition")
 }
 
-model Users {
-  id                 String    @id @default(uuid())
-  email              String    @unique
-  password           String
-  name               String
-  role               Role      @default(USER)
-  phoneNumber        String?   @map("phone_number")
-  isVerified         Boolean   @default(false) @map("is_verified")
-  verifyToken        String?   @map("verify_token")
-  verifyTokenExpires DateTime? @map("verify_token_expires")
-  lastSendVerify     DateTime? @map("last_send_verify")
-  resetToken         String?   @map("reset_token")
-  resetTokenExpires  DateTime? @map("reset_token_expires")
-  lastSendReset      DateTime? @map("last_send_request")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
+enum SubCompetition {
+  SD
+  SMP
+  SMA
+  MISSION
 
+  @@map("sub_competition")
+}
+
+enum PaymentStatus {
+  PENDING
+  CANCELED
+  EXPIRED
+  SUCCESS
+
+  @@map("payment_status")
+}
+
+model User {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(100)
+  email       String    @unique @db.VarChar(100)
+  password    String    @db.VarChar(255)
+  isVerified  Boolean   @default(false) @map("is_verified")
+  verifyToken String?   @unique @map("verify_token") @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+
+  participants        Participant[] @relation("ParticipantUser")
+  createdParticipants Participant[] @relation("ParticipantCreator")
+  orders              Order[]
+
+  @@index([email])
   @@map("users")
+}
+
+model Postal {
+  code     Int     @id
+  district String  @db.VarChar(31)
+  regency  String  @db.VarChar(32)
+  province String  @db.VarChar(26)
+  region   String  @db.VarChar(32)
+  timezone String? @db.VarChar(4)
+
+  participants Participant[]
+
+  @@map("postals")
+}
+
+model Participant {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(100)
+  userId            Int?      @map("user_id")
+  creatorId         Int       @map("creator_id")
+  participantNumber String    @map("participant_number") @db.VarChar(32)
+  email             String    @unique @db.VarChar(100)
+  postal            Int
+  isOmitsClass      Boolean   @default(false) @map("is_omits_class")
+  myItsPass         String?   @map("my_its_pass") @db.VarChar(255)
+  phone             String    @db.VarChar(20)
+  instanceName      String    @map("instance_name") @db.VarChar(100)
+  instanceAddress   String    @map("instance_address") @db.VarChar(1024)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz()
+
+  user         User?         @relation("ParticipantUser", fields: [userId], references: [id])
+  creator      User          @relation("ParticipantCreator", fields: [creatorId], references: [id])
+  postalDetail Postal        @relation(fields: [postal], references: [code])
+  detail       Detail?
+  leaderTeams  Team[]        @relation("TeamLeader")
+  memberTeams  Team[]        @relation("TeamMember")
+  orderDetails OrderDetail[]
+
+  @@index([participantNumber])
+  @@map("participants")
+}
+
+model Detail {
+  id            Int            @id @default(autoincrement())
+  participantId Int            @unique @map("participant_id")
+  guardianPhone String?        @map("guardian_phone") @db.VarChar(20)
+  studentId     String         @map("student_id") @db.VarChar(50)
+  studentIdUrl  String         @map("student_id_url") @db.Text
+  status        String         @db.VarChar(50)
+  type          Competition
+  subType       SubCompetition @map("sub_type")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz()
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([type])
+  @@index([subType])
+  @@map("details")
+}
+
+model Team {
+  id        Int       @id @default(autoincrement())
+  leaderId  Int       @map("leader_id")
+  memberId  Int       @map("member_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
+
+  leader Participant @relation("TeamLeader", fields: [leaderId], references: [id])
+  member Participant @relation("TeamMember", fields: [memberId], references: [id])
+
+  @@map("teams")
+}
+
+model ParticipantCounterCode {
+  region          String @db.VarChar(20)
+  regionCode      String @map("region_code") @db.VarChar(2)
+  competitionName String @map("competition_name") @db.VarChar(10)
+  competitionCode String @map("competition_code") @db.VarChar(2)
+  lastNumber      Int    @default(0) @map("last_number")
+
+  @@id([regionCode, competitionCode])
+  @@unique([regionCode, competitionCode], map: "idx_participant_counter_region_competition")
+  @@map("participant_counter_code")
+}
+
+model Order {
+  invoiceNumber String    @id @map("invoice_number") @db.VarChar(50)
+  creatorId     Int       @map("creator_id")
+  redirectUrl   String?   @map("redirect_url") @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz()
+
+  creator          User             @relation(fields: [creatorId], references: [id])
+  orderDetails     OrderDetail[]
+  paymentHistories PaymentHistory[]
+
+  @@map("orders")
+}
+
+model OrderDetail {
+  id                   Int            @id @default(autoincrement())
+  orderId              String         @map("order_id") @db.VarChar(50)
+  participantId        Int            @map("participant_id")
+  participantName      String         @map("participant_name") @db.VarChar(100)
+  participantStudentId String         @map("participant_student_id") @db.VarChar(50)
+  competitionType      Competition    @map("competition_type")
+  competitionSubType   SubCompetition @map("competition_sub_type")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz()
+
+  order       Order       @relation(fields: [orderId], references: [invoiceNumber])
+  participant Participant @relation(fields: [participantId], references: [id])
+
+  @@map("order_details")
+}
+
+model PaymentHistory {
+  id             Int           @id @default(autoincrement())
+  orderId        String        @map("order_id") @db.VarChar(50)
+  paymentMethod  String        @map("payment_method") @db.VarChar(100)
+  tax            Float
+  discount       Float
+  taxAmount      Int           @map("tax_amount")
+  totalAmount    Int           @map("total_amount")
+  payedAmount    Int?          @map("payed_amount")
+  discountAmount Int           @default(0) @map("discount_amount")
+  status         PaymentStatus @default(PENDING)
+  payedAt        DateTime?     @map("payed_at") @db.Timestamptz()
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz()
+
+  order Order @relation(fields: [orderId], references: [invoiceNumber])
+
+  @@map("payment_histories")
+}
+
+model Shortlink {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(100)
+  shortenLink  String    @unique @map("shorten_link") @db.VarChar(255)
+  originalLink String    @map("original_link") @db.VarChar(255)
+  visits       Int       @default(0)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz()
+
+  @@index([shortenLink])
+  @@map("shortlinks")
 }

@@ -1,12 +1,6 @@
-import { Role } from "@prisma/client";
-
-export type UsersType = {
-  id: string;
-  email: string;
+export type UserMeType = {
+  id: number;
   name: string;
-  role: Role;
-  phoneNumber?: string | null;
-  isVerified: boolean;
-  createdAt?: Date;
-  updatedAt?: Date;
+  email: string;
+  is_verified: boolean;
 };

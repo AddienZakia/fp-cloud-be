@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const getIdParamsSchema = z.object({
-  id: z.string().min(1, "Invalid id parameter"),
+export const idParamSchema = z.object({
+  id: z.coerce.number().int().positive("Invalid id parameter"),
 });
 
-export type getIdParamsDTO = z.infer<typeof getIdParamsSchema>;
+export type IdParamDTO = z.infer<typeof idParamSchema>;

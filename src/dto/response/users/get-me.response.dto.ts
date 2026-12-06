@@ -1,5 +1,4 @@
-import { UsersType } from "../../../types/users";
+import { UserMeType } from "../../../types/users";
 import { ApiResponseDTO } from "../api-response.dto";
 
-export type GetMeResponseDTO = ApiResponseDTO<UsersType>;
-export type UserResponseDTO = ApiResponseDTO<UsersType>;
+export type GetMeResponseDTO = ApiResponseDTO<UserMeType>;

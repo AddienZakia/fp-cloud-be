@@ -1,7 +1,11 @@
-import { Role } from "@prisma/client";
+export type UserRole = "user" | "admin" | "participant";
 
 export type JWTPayload = {
-  id: string;
-  email: string;
-  role: Role;
+  user_id: string;
+  user_email: string;
+  participant_id?: string;
+  team_id?: string;
+  role: UserRole;
+  iat?: number;
+  exp?: number;
 };
