@@ -12,8 +12,8 @@ import {
   AnnouncementQueryDTO,
   ParticipantBulkCreateRequestDTO,
   ParticipantCreateRequestDTO,
-  ParticipantQueryDTO,
-  ParticipantUpdateRequestDTO,
+  participantQuerySchema,
+  participantUpdateSchema,
 } from "../validations/participants.schema";
 
 export const getMyParticipantsController = async (
@@ -35,9 +35,8 @@ export const getAllParticipantsController = async (
   next: NextFunction,
 ) => {
   try {
-    const response = await getAllParticipantsService(
-      req.query as unknown as ParticipantQueryDTO,
-    );
+    const query = participantQuerySchema.parse(req.query);
+    const response = await getAllParticipantsService(query);
     res.status(200).json(response);
   } catch (error) {
     next(error);
@@ -51,10 +50,8 @@ export const updateParticipantController = async (
 ) => {
   try {
     const { id } = idParamSchema.parse(req.params);
-    const response = await updateParticipantService(
-      id,
-      req.body as ParticipantUpdateRequestDTO,
-    );
+    const payload = participantUpdateSchema.parse(req.body);
+    const response = await updateParticipantService(id, payload);
     res.status(200).json(response);
   } catch (error) {
     next(error);

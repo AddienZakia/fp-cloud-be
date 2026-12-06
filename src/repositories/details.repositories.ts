@@ -1,26 +1,35 @@
 import { Detail, Prisma } from "@prisma/client";
+import prisma from "../utils/prisma";
 
 export const DetailsRepo = {
-  async findByParticipantId(_participantId: number): Promise<Detail | null> {
-    throw new Error("Not implemented");
+  async findByParticipantId(participantId: number): Promise<Detail | null> {
+    return prisma.detail.findFirst({
+      where: { participantId, deletedAt: null },
+    });
   },
 
   async create<T extends Prisma.DetailCreateArgs>(
-    _args: T,
+    args: Prisma.SelectSubset<T, Prisma.DetailCreateArgs>,
   ): Promise<Prisma.DetailGetPayload<T>> {
-    throw new Error("Not implemented");
+    return prisma.detail.create(args);
   },
 
   async update<T extends Prisma.DetailUpdateArgs>(
-    _args: T,
+    args: Prisma.SelectSubset<T, Prisma.DetailUpdateArgs>,
   ): Promise<Prisma.DetailGetPayload<T>> {
-    throw new Error("Not implemented");
+    return prisma.detail.update(args);
   },
 
   async updateManyStatusByParticipantIds(
-    _participantIds: number[],
-    _status: string,
+    participantIds: number[],
+    status: string,
   ): Promise<Prisma.BatchPayload> {
-    throw new Error("Not implemented");
+    return prisma.detail.updateMany({
+      where: {
+        participantId: { in: participantIds },
+        deletedAt: null,
+      },
+      data: { status },
+    });
   },
 };

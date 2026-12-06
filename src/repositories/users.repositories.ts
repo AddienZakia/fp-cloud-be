@@ -1,13 +1,16 @@
 import { Prisma, User } from "@prisma/client";
+import prisma from "../utils/prisma";
 
 export const UsersRepo = {
-  async findById(_id: number): Promise<User | null> {
-    throw new Error("Not implemented");
+  async findById(id: number): Promise<User | null> {
+    return prisma.user.findFirst({
+      where: { id, deletedAt: null },
+    });
   },
 
   async findOne<T extends Prisma.UserFindFirstArgs>(
-    _args: T,
+    args: Prisma.SelectSubset<T, Prisma.UserFindFirstArgs>,
   ): Promise<Prisma.UserGetPayload<T> | null> {
-    throw new Error("Not implemented");
+    return prisma.user.findFirst(args);
   },
 };
