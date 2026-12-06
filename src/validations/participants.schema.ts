@@ -23,7 +23,12 @@ export const participantQuerySchema = z.object({
   status: participantStatusEnum.optional(),
   type: competitionEnum.optional(),
   sub_type: subCompetitionEnum.optional(),
-  is_omits_class: z.coerce.boolean().optional(),
+  is_omits_class: z
+    .preprocess(
+      (val) => (val === "true" ? true : val === "false" ? false : val),
+      z.boolean(),
+    )
+    .optional(),
   start_date: z.string().optional(),
   end_date: z.string().optional(),
 });
@@ -95,7 +100,7 @@ export const participantUpdateSchema = z.object({
     participant_id: z.number().int().positive(),
     guardian_phone: z.string().max(20).optional().default(""),
     student_id: z.string().min(1).max(50),
-    student_id_url: z.string().min(3).max(1024),
+    student_id_url: z.string().min(3),
     status: participantStatusEnum,
     type: competitionEnum,
     sub_type: subCompetitionEnum,
